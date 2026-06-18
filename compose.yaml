@@ -1,0 +1,86 @@
+services:
+  # ── PostgreSQL ────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: servipro
+      POSTGRES_USER: servipro
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-servipro}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5440:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U servipro"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - servipro-net
+
+  # ── PDF Microservice ──────────────────────────────
+  pdf-service:
+    build:
+      context: ./pdf-service
+      dockerfile: Dockerfile
+    ports:
+      - "3020:3001"
+    environment:
+      PORT: 3001
+    volumes:
+      - pdf_storage:/app/facturas
+    networks:
+      - servipro-net
+
+  # ── Backend (Spring Boot) ─────────────────────────
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "8090:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/servipro
+      SPRING_DATASOURCE_USERNAME: servipro
+      # NOTA DE SEGURIDAD: Poner claves reales aquí no es una práctica segura para entornos de producción.
+      # Sin embargo, dado que estas son claves con uso limitado, se han hardcodeado explícitamente en el 
+      # compose.yaml con el objetivo de facilitar al máximo la ejecución, prueba y corrección del proyecto 
+      # mediante Docker sin necesidad de configurar archivos .env adicionales.
+      SPRING_DATASOURCE_PASSWORD: servipro
+      JWT_SECRET: ServiProJWTSecretKey2026MuyLargaParaSeguridad256bits
+      GEMINI_API_KEY: TU_API_KEY_AQUI_GEMINI
+      APP_GEMINI_API_URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+      PDF_SERVICE_URL: http://pdf-service:3001
+      MAIL_USERNAME: 
+      MAIL_PASSWORD:
+    depends_on:
+      db:
+        condition: service_healthy
+      pdf-service:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - servipro-net
+
+  # ── Frontend (Vue 3 + Node.js/Express) ────────────
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        VITE_MAPS_API_KEY: TU_API_KEY_AQUI_GOOGLE_MAPS
+    ports:
+      - "3030:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - servipro-net
+
+volumes:
+  postgres_data:
+  pdf_storage:
+
+networks:
+  servipro-net:
+    driver: bridge

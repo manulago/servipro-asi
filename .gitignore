@@ -1,0 +1,39 @@
+# Dependency directories
+node_modules/
+.node_modules/
+
+# Build outputs
+dist/
+target/
+*.jar
+*.war
+
+# Environment
+.env
+*.env.local
+
+# Logs
+*.log
+logs/
+
+# PDF generated files (runtime artifacts)
+pdf-service/facturas/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Java/Maven
+*.class
+.mvn/
+
+# Frontend
+.vite/
+
+#Informe
+informe/
